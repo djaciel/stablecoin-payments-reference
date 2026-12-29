@@ -43,17 +43,34 @@ export interface TransferQuery {
 }
 
 /**
- * Every USDC transfer that arrived at one of these addresses in this block range.
+ * The widest range asked for in one `eth_getLogs`. `https://sepolia.base.org` refuses more
+ * (`-32614 eth_getLogs is limited to a 200 range`, measured 2026-12-29) and has lowered this
+ * limit before, so a scan that starts failing with that error is fixed here.
+ */
+export const MAX_BLOCKS_PER_REQUEST = 200n
+
+/**
+ * Every USDC transfer that arrived at one of these addresses in this block range, oldest first.
  *
- * ONE `eth_getLogs` whatever the number of addresses: the `to` topic takes a list and the
- * node does the filtering, which is the difference between one request per tick and one per
- * partner. `address` pins the query to the official contract: the first of the
- * three settlement checks.
- *
- * The caller must bound the range: `https://sepolia.base.org` refuses more than 10,000 blocks
- * in one request (`-32614 eth_getLogs is limited to a 10,000 range`).
+ * The range is read in pieces the node accepts, one after the other. If one piece fails the whole
+ * call fails: a partial answer would let the watcher move past blocks it never read.
  */
 export async function findTransfersTo(client: ChainClient, query: TransferQuery): Promise<ObservedTransfer[]> {
+  const found: ObservedTransfer[] = []
+  for (let from = query.fromBlock; from <= query.toBlock; from += MAX_BLOCKS_PER_REQUEST) {
+    const last = from + MAX_BLOCKS_PER_REQUEST - 1n
+    const toBlock = last < query.toBlock ? last : query.toBlock
+    found.push(...(await readTransfers(client, { ...query, fromBlock: from, toBlock })))
+  }
+  return found
+}
+
+/**
+ * ONE `eth_getLogs` whatever the number of addresses: the `to` topic takes a list and the
+ * node does the filtering. `address` pins the query to the official contract: the first of the
+ * three settlement checks.
+ */
+async function readTransfers(client: ChainClient, query: TransferQuery): Promise<ObservedTransfer[]> {
   const logs = await client.getLogs({
     address: USDC_ADDRESS,
     event: TRANSFER_EVENT,

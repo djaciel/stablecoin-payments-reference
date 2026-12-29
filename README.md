@@ -71,7 +71,7 @@ On **Reconciliation**, press **Run now**. The new run shows three cards:
 ## Stop and reset
 
 - `docker compose down` stops everything and keeps the database. The next `docker compose up` is where you left it.
-- `docker compose down -v` also deletes the database: the books, invoices, payments and audit log. The seeds stay, so the treasury keeps its address and its money. The new watcher only looks back about 5.5 hours, so older funding is not recorded again: the books start at zero and Reconciliation reports the gap (correctly).
+- `docker compose down -v` also deletes the database: the books, invoices, payments and audit log. The seeds stay, so the treasury keeps its address and its money. The new watcher only looks back about 30 minutes, so older funding is not recorded again: the books start at zero and Reconciliation reports the gap (correctly).
 - Deleting `.keys/` gives you a new, empty treasury. Run `docker compose down -v` as well, or the database keeps the old treasury's nonces and payouts will not land.
 
 ## Where to look next

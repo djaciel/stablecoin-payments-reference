@@ -1,6 +1,7 @@
 import { type Log, getAddress } from 'viem'
 import { describe, expect, it } from 'vitest'
-import { type LandedTransaction, USDC_ADDRESS, findSettlementLog, paidVerdict } from './usdc'
+import type { ChainClient } from './clients'
+import { type LandedTransaction, USDC_ADDRESS, findSettlementLog, findTransfersTo, paidVerdict } from './usdc'
 
 /**
  * The log below is real: it was emitted by the official USDC contract on Base Sepolia in
@@ -108,5 +109,28 @@ describe('paidVerdict', () => {
       blockNumber: revertedBlock,
       finalBlock: revertedBlock - 1n,
     })
+  })
+})
+
+describe('findTransfersTo', () => {
+  it('covers the whole range in pieces the node accepts, with no gap and no overlap', async () => {
+    const asked: [bigint, bigint][] = []
+    const client = {
+      getLogs: ({ fromBlock, toBlock }: { fromBlock: bigint; toBlock: bigint }) => {
+        asked.push([fromBlock, toBlock])
+        return Promise.resolve([
+          { args: { from: PROBE_ADDRESS, to: PROBE_ADDRESS, value: AMOUNT }, blockNumber: fromBlock, transactionHash: '0x00', logIndex: 0 },
+        ])
+      },
+    } as unknown as ChainClient
+
+    const found = await findTransfersTo(client, { addresses: [PROBE_ADDRESS], fromBlock: 1_000n, toBlock: 1_450n })
+
+    expect(asked).toEqual([
+      [1_000n, 1_199n],
+      [1_200n, 1_399n],
+      [1_400n, 1_450n],
+    ])
+    expect(found.map((transfer) => transfer.blockNumber)).toEqual([1_000n, 1_200n, 1_400n])
   })
 })

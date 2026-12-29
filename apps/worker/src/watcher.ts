@@ -22,15 +22,14 @@ export const SCAN_NAME = 'usdc-transfers'
 const CURRENCY = 'USDC'
 
 /**
- * `https://sepolia.base.org` refuses an `eth_getLogs` range wider than 1,001 blocks
- * (`-32614 eth_getLogs is limited to a 1,000 range`, measured 2026-09-22; it used to take
- * 10,000). A caught-up watcher never comes near it — this is the ceiling that
- * decides how fast one catches up after being rewound or restarted.
+ * How many blocks one tick reads at most. A caught-up watcher never comes near it: this decides
+ * how fast one catches up after being rewound or restarted. `findTransfersTo` splits it into
+ * requests the node accepts.
  */
 const MAX_RANGE_BLOCKS = 1_000n
 
 /**
- * How far back the first tick looks when there is no cursor: ~5.5 hours of Base Sepolia,
+ * How far back the first tick looks when there is no cursor: about 30 minutes of Base Sepolia,
  * because a treasury is usually funded before the stack that watches it exists. Older money
  * needs the cursor moved by hand once: `UPDATE watcher_state SET last_block = <block - 1>`.
  */
